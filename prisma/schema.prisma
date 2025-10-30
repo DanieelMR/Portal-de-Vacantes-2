@@ -1,0 +1,180 @@
+// Configuración del generador y datasource
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Modelo de Usuario
+model usuario {
+  id_usuario              String                    @id @default(cuid())
+  correo_electronico      String                    @unique
+  contrasena_hash         String
+  nombre_completo         String
+  tipo_usuario            String // ALUMNO | EMPRESA | ADMINISTRADOR
+  telefono                String?
+  fecha_registro          DateTime                  @default(now())
+  fecha_actualizacion     DateTime                  @updatedAt
+  activo                  Boolean                   @default(true)
+  codigo_verificacion     String?
+  verificado              Boolean                   @default(false)
+  token_recuperacion      String?
+  token_expiracion        DateTime?
+  
+  // Relaciones
+  alumno                  alumno?
+  empresa                 empresa?
+  administrador           administrador?
+  vacantes_publicadas     vacante[]
+  solicitudes             solicitud[]
+  notificaciones          notificacion[]
+  sesiones                sesion[]
+}
+
+// Modelo de Alumno
+model alumno {
+  id_alumno               String                    @id @default(cuid())
+  id_usuario              String                    @unique
+  numero_control          String                    @unique
+  carrera                 String // ISC | IM | IE | II | IGE | CP | IC
+  semestre                Int
+  promedio                Float?
+  cv_url                  String?
+  habilidades             String?                   // JSON string de habilidades
+  fecha_graduacion        DateTime?
+  
+  // Relaciones
+  usuario                 usuario                   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
+  solicitudes             solicitud[]
+}
+
+// Modelo de Empresa
+model empresa {
+  id_empresa              String                    @id @default(cuid())
+  id_usuario              String                    @unique
+  nombre_empresa          String
+  rfc                     String                    @unique
+  giro_empresarial        String
+  direccion               String
+  ciudad                  String
+  estado                  String
+  codigo_postal           String
+  sitio_web               String?
+  descripcion             String?
+  logo_url                String?
+  verificada              Boolean                   @default(false)
+  
+  // Relaciones
+  usuario                 usuario                   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
+  vacantes                vacante[]
+}
+
+// Modelo de Administrador
+model administrador {
+  id_administrador        String                    @id @default(cuid())
+  id_usuario              String                    @unique
+  nivel_acceso            String                    @default("MODERADOR") // SUPER_ADMIN | ADMIN | MODERADOR
+  departamento            String?
+  
+  // Relaciones
+  usuario                 usuario                   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
+  vacantes_aprobadas      vacante[]                 @relation("VacantesAprobadas")
+}
+
+// Modelo de Vacante
+model vacante {
+  id_vacante              String                    @id @default(cuid())
+  id_usuario_publicador   String
+  id_empresa              String
+  id_admin_aprobador      String?
+  titulo                  String
+  descripcion             String
+  tipo_vacante            String // SERVICIO_SOCIAL | RESIDENCIA_PROFESIONAL | EMPLEO | PRACTICAS
+  carreras_aplicables     String                    // JSON array de carreras
+  requisitos              String
+  salario_min             Float?
+  salario_max             Float?
+  ubicacion               String
+  modalidad               String // PRESENCIAL | REMOTO | HIBRIDO
+  fecha_inicio            DateTime?
+  fecha_fin               DateTime?
+  fecha_publicacion       DateTime                  @default(now())
+  fecha_actualizacion     DateTime                  @updatedAt
+  estado                  String                    @default("PENDIENTE") // PENDIENTE | APROBADA | RECHAZADA | PAUSADA | FINALIZADA
+  vacantes_disponibles    Int
+  horario                 String?
+  beneficios              String?
+  contacto_nombre         String
+  contacto_email          String
+  contacto_telefono       String?
+  vistas                  Int                       @default(0)
+  
+  // Relaciones
+  usuario_publicador      usuario                   @relation(fields: [id_usuario_publicador], references: [id_usuario], onDelete: Cascade)
+  empresa                 empresa                   @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  admin_aprobador         administrador?            @relation("VacantesAprobadas", fields: [id_admin_aprobador], references: [id_administrador])
+  solicitudes             solicitud[]
+  
+  @@index([estado, fecha_publicacion])
+  @@index([tipo_vacante, carreras_aplicables])
+}
+
+// Modelo de Solicitud
+model solicitud {
+  id_solicitud            String                    @id @default(cuid())
+  id_vacante              String
+  id_usuario_solicitante  String
+  id_alumno               String
+  fecha_solicitud         DateTime                  @default(now())
+  estado_solicitud        String                    @default("PENDIENTE") // PENDIENTE | EN_REVISION | APROBADA | RECHAZADA | CANCELADA
+  carta_presentacion      String?
+  cv_personalizado_url    String?
+  notas_admin             String?
+  fecha_respuesta         DateTime?
+  
+  // Relaciones
+  vacante                 vacante                   @relation(fields: [id_vacante], references: [id_vacante], onDelete: Cascade)
+  usuario_solicitante     usuario                   @relation(fields: [id_usuario_solicitante], references: [id_usuario], onDelete: Cascade)
+  alumno                  alumno                    @relation(fields: [id_alumno], references: [id_alumno], onDelete: Cascade)
+  
+  @@unique([id_vacante, id_alumno])
+  @@index([estado_solicitud, fecha_solicitud])
+}
+
+// Modelo de Notificación
+model notificacion {
+  id_notificacion         String                    @id @default(cuid())
+  id_usuario              String
+  tipo_notificacion       String // NUEVA_SOLICITUD | CAMBIO_ESTADO_SOLICITUD | NUEVA_VACANTE | VACANTE_APROBADA | VACANTE_RECHAZADA | MENSAJE_ADMIN | RECORDATORIO
+  titulo                  String
+  mensaje                 String
+  leida                   Boolean                   @default(false)
+  fecha_creacion          DateTime                  @default(now())
+  url_referencia          String?
+  
+  // Relaciones
+  usuario                 usuario                   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
+  
+  @@index([id_usuario, leida, fecha_creacion])
+}
+
+// Modelo de Sesión
+model sesion {
+  id_sesion               String                    @id @default(cuid())
+  id_usuario              String
+  token_sesion            String                    @unique
+  ip_address              String?
+  user_agent              String?
+  fecha_creacion          DateTime                  @default(now())
+  fecha_expiracion        DateTime
+  activa                  Boolean                   @default(true)
+  
+  // Relaciones
+  usuario                 usuario                   @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
+  
+  @@index([token_sesion, activa])
+}
+
