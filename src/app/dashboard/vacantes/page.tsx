@@ -61,6 +61,7 @@ interface Vacante {
   contacto_telefono: string | null
   vistas: number
   empresa?: {
+    id_empresa: string
     nombre_empresa: string
     logo_url: string | null
     verificada: boolean
@@ -81,7 +82,7 @@ interface Usuario {
 export default function VacantesPage() {
   const router = useRouter()
   const [vacantes, setVacantes] = useState<Vacante[]>([])
-  const [vacanteFiltradas, setVacantesFiltradas] = useState<Vacante[]>([])
+  const [vacantesFiltradas, setVacantesFiltradas] = useState<Vacante[]>([])
   const [loading, setLoading] = useState(true)
   const [usuario, setUsuario] = useState<Usuario | null>(null)
   const [busqueda, setBusqueda] = useState('')
@@ -473,7 +474,7 @@ export default function VacantesPage() {
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {vacantesFiltradas.map((vacante) => (
+            {vacantesFiltradas.map((vacante: Vacante) => (
               <motion.div
                 key={vacante.id_vacante}
                 initial={{ opacity: 0, y: 20 }}

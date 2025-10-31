@@ -33,6 +33,9 @@ async function main() {
           departamento: 'Dirección General'
         }
       }
+    },
+    include: {
+      administrador: true
     }
   })
 
@@ -50,6 +53,9 @@ async function main() {
           departamento: 'Vinculación'
         }
       }
+    },
+    include: {
+      administrador: true
     }
   })
 
